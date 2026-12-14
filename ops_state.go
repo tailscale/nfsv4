@@ -15,6 +15,18 @@ const (
 	ace4AccessAllowed = 0
 )
 
+const (
+	// maxOpensPerClient, maxLocksPerClient, and maxDelegsPerClient bound the
+	// open, lock, and delegation state a single client can make the server keep.
+	maxOpensPerClient  = 4096
+	maxLocksPerClient  = 4096
+	maxDelegsPerClient = 4096
+
+	// maxStates bounds the total number of open, lock, and delegation stateids
+	// kept across all clients.
+	maxStates = 65536
+)
+
 func (cp *compound) opOpen(d *xdr.Decoder, e *xdr.Encoder) Status {
 	d.Uint32() // seqid; unused in NFSv4.1
 	access := d.Uint32()
@@ -177,6 +189,10 @@ func (cp *compound) opOpen(d *xdr.Decoder, e *xdr.Encoder) Status {
 		}
 	}
 	_, isReopen := cl.opens[key]
+	if !isReopen && (len(cl.opens) >= maxOpensPerClient || len(m.states) >= maxStates) {
+		m.mu.Unlock()
+		return ErrNoSpc
+	}
 	m.mu.Unlock()
 
 	// Tell the Opener about new open states only, so its Open and Close
@@ -197,6 +213,13 @@ func (cp *compound) opOpen(d *xdr.Decoder, e *xdr.Encoder) Status {
 	m.mu.Lock()
 	o := cl.opens[key]
 	if o == nil {
+		if len(cl.opens) >= maxOpensPerClient || len(m.states) >= maxStates {
+			m.mu.Unlock()
+			if opener != nil && !isReopen {
+				opener.Close(fh)
+			}
+			return ErrNoSpc
+		}
 		o = &openState{
 			other:  m.newOther(),
 			client: cl,
@@ -285,6 +308,9 @@ func (cp *compound) grantDelegLocked(fh FileHandle, isDir bool, policy Delegatio
 			// Already delegated to this client.
 			return nil, wndNotWanted
 		}
+	}
+	if len(cl.delegs)+len(cl.revoked) >= maxDelegsPerClient || len(m.states) >= maxStates {
+		return nil, wndResource
 	}
 	d := &delegState{
 		other:     m.newOther(),
@@ -453,6 +479,9 @@ func (cp *compound) opLock(d *xdr.Decoder, e *xdr.Encoder) Status {
 		key := lockKey{owner: string(lockOwner), fh: o.key.fh}
 		l = cl.locks[key]
 		if l == nil {
+			if len(cl.locks) >= maxLocksPerClient || len(m.states) >= maxStates {
+				return ErrNoSpc
+			}
 			l = &lockState{
 				other:  m.newOther(),
 				client: cl,
