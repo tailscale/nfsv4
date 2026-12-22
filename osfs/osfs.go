@@ -88,7 +88,8 @@ func (n osNode) child(name string, fi fs.FileInfo) nodefs.Node {
 }
 
 func (d osDir) Lookup(r *nfsv4.Request, name string) (nodefs.Node, error) {
-	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\x00") {
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\x00") ||
+		strings.ContainsRune(name, filepath.Separator) {
 		return nil, nfsv4.ErrNoEnt // never escape the served directory
 	}
 	fi, err := os.Lstat(filepath.Join(d.path, name))

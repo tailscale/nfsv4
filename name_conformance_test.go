@@ -5,6 +5,7 @@ package nfsv4
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -53,6 +54,7 @@ func TestNameConformance(t *testing.T) {
 					{"dot", ".", ErrBadName, 0},
 					{"dotdot", "..", ErrBadName, 0},
 					{"slash", "a/b", ErrBadChar, 0},
+					{"separator", "a" + string(filepath.Separator) + "b", ErrBadChar, 0},
 					{"nul", "a\x00b", ErrBadChar, 0},
 					{"plain", "file", ErrNoEnt, 0},
 					{"non_utf8", "\xff\xfe\x80", ErrNoEnt, 0},
