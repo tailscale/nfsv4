@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"hash/fnv"
+	"path/filepath"
 	"strings"
 
 	"github.com/tailscale/nfsv4"
@@ -156,8 +157,9 @@ func decodePath(h nfsv4.FileHandle) (comps []pathComp, fullHash uint64, err erro
 }
 
 // validName reports whether name is a valid path component: not empty,
-// "." or "..", and without slashes or NULs. Handles are client-supplied, so
-// this keeps crafted handles from escaping the tree.
+// "." or "..", and without path separators or NULs. Handles are client-supplied,
+// so this keeps crafted handles from escaping the tree.
 func validName(name string) bool {
-	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, "/\x00")
+	return name != "" && name != "." && name != ".." &&
+		!strings.ContainsAny(name, "/\x00") && !strings.ContainsRune(name, filepath.Separator)
 }

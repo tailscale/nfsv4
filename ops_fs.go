@@ -5,6 +5,7 @@ package nfsv4
 
 import (
 	"bytes"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -89,7 +90,7 @@ func (cp *compound) checkName(name string) Status {
 		return ErrNameTooLong
 	case name == "." || name == "..":
 		return ErrBadName
-	case strings.ContainsAny(name, "/\x00"):
+	case strings.ContainsAny(name, "/\x00"), strings.ContainsRune(name, filepath.Separator):
 		return ErrBadChar
 	}
 	return OK

@@ -6,6 +6,7 @@ package nodefs
 import (
 	"bytes"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -75,6 +76,32 @@ func TestDecodeGarbage(t *testing.T) {
 		if _, _, err := decodePath(h); err == nil {
 			t.Errorf("decodePath(%x) succeeded", h)
 		}
+	}
+}
+
+func TestValidName(t *testing.T) {
+	t.Parallel()
+	sep := string(filepath.Separator)
+	for _, tt := range []struct {
+		name string
+		want bool
+	}{
+		{"file.txt", true},
+		{"\xff\xfe", true},
+		{"", false},
+		{".", false},
+		{"..", false},
+		{"a\x00b", false},
+		{"a/b", false},
+		{"a" + sep + "b", false},
+		{".." + sep + "..", false},
+		{`a\b`, filepath.Separator != '\\'},
+	} {
+		t.Run(fmt.Sprintf("%q", tt.name), func(t *testing.T) {
+			if got := validName(tt.name); got != tt.want {
+				t.Errorf("validName(%q) = %v; want %v", tt.name, got, tt.want)
+			}
+		})
 	}
 }
 
